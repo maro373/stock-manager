@@ -1,0 +1,19 @@
+{
+  "name": "家庭用ストック管理",
+  "short_name": "ストック管理",
+  "description": "家庭の日用品・食料品の在庫をかんたんに管理できるアプリ",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#2d7a5a",
+  "background_color": "#f0faf4",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

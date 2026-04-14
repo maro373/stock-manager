@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>家庭用ストック管理</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2d7a5a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ストック管理">
+  <link rel="apple-touch-icon" href="icon.svg">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0faf4;
+      color: #2d3748;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #2d7a5a;
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+
+    .badge {
+      background: #e53e3e;
+      color: white;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: none;
+    }
+    .badge.visible { display: inline-block; }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px 16px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: #2d7a5a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* collapsible header */
+    .card-toggle {
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0;
+    }
+    .card-toggle.open { margin-bottom: 16px; }
+    .toggle-arrow { font-size: 0.8rem; color: #718096; transition: transform 0.2s; }
+    .toggle-arrow.open { transform: rotate(180deg); }
+    .card-body { display: none; }
+    .card-body.open { display: block; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 0.8rem; font-weight: 600; color: #4a5568; }
+
+    input, select {
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border 0.2s;
+      background: white;
+    }
+    input:focus, select:focus { border-color: #2d7a5a; }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: #2d7a5a; color: white; }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-danger { background: #e53e3e; color: white; padding: 6px 12px; font-size: 0.8rem; }
+    .btn-danger:hover { opacity: 0.85; }
+    .btn-secondary {
+      background: #edf7f2;
+      color: #4a5568;
+      border: 1px solid #b2d8c5;
+    }
+    .btn-secondary:hover { background: #d4f0e2; }
+
+    .btn-add-row { margin-top: 12px; width: 100%; }
+
+    /* ---- Category Manager ---- */
+    .cat-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+
+    .cat-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f7fdf9;
+      border: 1px solid #b2d8c5;
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .cat-row-name {
+      flex: 1;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #2d3748;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cat-row input {
+      flex: 1;
+      padding: 4px 8px;
+      font-size: 0.9rem;
+      min-width: 0;
+      display: none;
+    }
+
+    .cat-row.editing .cat-row-name { display: none; }
+    .cat-row.editing input { display: block; }
+
+    .cat-row-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+    .icon-btn {
+      background: none;
+      border: 1px solid #b2d8c5;
+      border-radius: 6px;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      color: #4a5568;
+    }
+    .icon-btn:hover { background: #d4f0e2; }
+    .icon-btn.danger { border-color: #feb2b2; color: #e53e3e; }
+    .icon-btn.danger:hover { background: #fff5f5; }
+    .icon-btn.confirm { border-color: #2d7a5a; color: #2d7a5a; }
+    .icon-btn.confirm:hover { background: #c6f6d5; }
+
+    .cat-add-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .cat-add-row input { flex: 1; }
+
+    .cat-orphan-note {
+      font-size: 0.75rem;
+      color: #a0aec0;
+      margin-top: 8px;
+    }
+
+    /* ---- Filter Bar ---- */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .filter-bar label { font-size: 0.85rem; font-weight: 600; color: #4a5568; white-space: nowrap; }
+    .filter-bar select { flex: 1; min-width: 120px; max-width: 220px; }
+
+    .filter-btn {
+      background: #edf7f2;
+      color: #4a5568;
+      border: 1px solid #b2d8c5;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: #2d7a5a;
+      color: white;
+      border-color: #2d7a5a;
+    }
+
+    /* ---- Item List ---- */
+    .list-header {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 8px;
+      padding: 6px 14px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #718096;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    @media (max-width: 540px) { .list-header { display: none; } }
+
+    .item-card {
+      background: white;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      transition: box-shadow 0.15s;
+      border-left: 4px solid transparent;
+    }
+    .item-card:hover { box-shadow: 0 3px 8px rgba(0,0,0,0.12); }
+    .item-card.low-stock { border-left-color: #e53e3e; background: #fff5f5; }
+
+    @media (max-width: 540px) {
+      .item-card {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto;
+      }
+      .item-name  { grid-column: 1 / 3; }
+      .item-cat   { font-size: 0.78rem; }
+      .item-min   { font-size: 0.78rem; }
+      .item-qty   { justify-self: end; }
+      .item-actions { grid-column: 1 / 3; justify-self: start; }
+    }
+
+    .item-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .low-badge {
+      background: #e53e3e;
+      color: white;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .cat-tag {
+      display: inline-block;
+      background: #d4f0e2;
+      color: #2d7a5a;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .cat-tag.orphan {
+      background: #edf2f7;
+      color: #718096;
+    }
+
+    .qty-control { display: flex; align-items: center; gap: 4px; }
+
+    .qty-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid #b2d8c5;
+      background: #edf7f2;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+      font-weight: 700;
+      color: #2d3748;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .qty-btn:hover { background: #c6f6d5; }
+
+    .qty-val {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .low-stock .qty-val { color: #e53e3e; }
+    .min-val { color: #718096; font-size: 0.85rem; }
+
+    .empty-msg {
+      text-align: center;
+      color: #a0aec0;
+      padding: 40px 0;
+      font-size: 0.95rem;
+    }
+
+    /* ---- Modal ---- */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      width: min(380px, 90vw);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    }
+    .modal h3 { font-size: 1rem; margin-bottom: 16px; }
+    .modal .form-group { margin-bottom: 10px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏠 ストック管理</h1>
+  <span class="badge" id="alertBadge">在庫不足</span>
+</header>
+
+<div class="container">
+
+  <!-- Add Form -->
+  <div class="card">
+    <h2>＋ 品物を追加</h2>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>品名 *</label>
+        <input id="inName" type="text" placeholder="例：醤油" maxlength="40">
+      </div>
+      <div class="form-group">
+        <label>カテゴリ *</label>
+        <select id="inCat"><option value="">カテゴリを選択</option></select>
+      </div>
+      <div class="form-group">
+        <label>現在の数量 *</label>
+        <input id="inQty" type="number" min="0" placeholder="例：3">
+      </div>
+      <div class="form-group">
+        <label>最小在庫数 *</label>
+        <input id="inMin" type="number" min="0" placeholder="例：1">
+      </div>
+    </div>
+    <button class="btn btn-primary btn-add-row" onclick="addItem()">追加する</button>
+  </div>
+
+  <!-- Category Manager -->
+  <div class="card">
+    <h2 class="card-toggle" id="catToggle" onclick="toggleCatPanel()">
+      <span>🏷 カテゴリ管理</span>
+      <span class="toggle-arrow" id="catArrow">▼</span>
+    </h2>
+    <div class="card-body" id="catBody">
+      <div class="cat-list" id="catList"></div>
+      <div class="cat-add-row">
+        <input id="newCatInput" type="text" placeholder="新しいカテゴリ名" maxlength="30">
+        <button class="btn btn-primary" style="padding:8px 14px;font-size:0.85rem" onclick="addCat()">追加</button>
+      </div>
+      <p class="cat-orphan-note">※ カテゴリを削除しても、すでに登録済みの品物には影響しません</p>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="filter-bar">
+    <label>絞り込み：</label>
+    <button class="filter-btn active" onclick="setFilter('all', this)">すべて</button>
+    <button class="filter-btn" onclick="setFilter('low', this)">⚠ 不足のみ</button>
+    <select id="catFilter" onchange="renderList()">
+      <option value="">全カテゴリ</option>
+    </select>
+  </div>
+
+  <!-- List -->
+  <div class="list-header">
+    <span>品名</span>
+    <span>カテゴリ</span>
+    <span>最小数</span>
+    <span>数量</span>
+    <span></span>
+  </div>
+  <div id="itemList"></div>
+  <div class="empty-msg" id="emptyMsg" style="display:none">品物がありません</div>
+
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>✏️ 編集</h3>
+    <div class="form-group">
+      <label>品名</label>
+      <input id="editName" type="text" maxlength="40">
+    </div>
+    <div class="form-group">
+      <label>カテゴリ</label>
+      <select id="editCat"></select>
+    </div>
+    <div class="form-group">
+      <label>最小在庫数</label>
+      <input id="editMin" type="number" min="0">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY  = 'household_stock_v1';
+  const CATS_KEY     = 'household_cats_v1';
+  const DEFAULT_CATS = ['食料品','飲料','日用品','洗剤・清掃','衛生用品','その他'];
+
+  let items      = [];
+  let cats       = [];
+  let filterMode = 'all';
+  let editingId  = null;
+
+  // ---------- persistence ----------
+
+  function load() {
+    try { items = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { items = []; }
+    try {
+      const stored = JSON.parse(localStorage.getItem(CATS_KEY));
+      cats = Array.isArray(stored) && stored.length ? stored : [...DEFAULT_CATS];
+    } catch { cats = [...DEFAULT_CATS]; }
+  }
+
+  function saveItems() { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+  function saveCats()  { localStorage.setItem(CATS_KEY,    JSON.stringify(cats));  }
+
+  function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+  function esc(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ---------- category selects ----------
+
+  function allUsedCats() {
+    // categories used by items but not in cats list (orphaned)
+    const set = new Set(cats);
+    return [...new Set(items.map(i => i.cat).filter(c => !set.has(c)))];
+  }
+
+  function populateCatSelects(currentVal) {
+    const selects = ['inCat', 'editCat', 'catFilter'];
+    selects.forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const prev = currentVal !== undefined ? currentVal : sel.value;
+      const isFilter = id === 'catFilter';
+
+      sel.innerHTML = isFilter
+        ? '<option value="">全カテゴリ</option>'
+        : '<option value="">カテゴリを選択</option>';
+
+      cats.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = opt.textContent = c;
+        sel.appendChild(opt);
+      });
+
+      // orphaned cats in filter only
+      if (isFilter) {
+        allUsedCats().forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = opt.textContent = c;
+          sel.appendChild(opt);
+        });
+      }
+
+      if (prev) sel.value = prev;
+    });
+  }
+
+  // ---------- category management ----------
+
+  function toggleCatPanel() {
+    const body  = document.getElementById('catBody');
+    const arrow = document.getElementById('catArrow');
+    const toggle = document.getElementById('catToggle');
+    const open = body.classList.toggle('open');
+    arrow.classList.toggle('open', open);
+    toggle.classList.toggle('open', open);
+  }
+
+  function renderCatList() {
+    const list = document.getElementById('catList');
+    if (cats.length === 0) {
+      list.innerHTML = '<p style="color:#a0aec0;font-size:0.85rem">カテゴリがありません</p>';
+      return;
+    }
+    list.innerHTML = cats.map((c, i) => `
+      <div class="cat-row" id="catrow-${i}">
+        <span class="cat-row-name">${esc(c)}</span>
+        <input type="text" value="${esc(c)}" maxlength="30"
+          onkeydown="if(event.key==='Enter')saveCatEdit(${i}); if(event.key==='Escape')cancelCatEdit(${i})">
+        <div class="cat-row-actions">
+          <button class="icon-btn edit-btn"    title="名前を変更" onclick="startCatEdit(${i})">✏️</button>
+          <button class="icon-btn confirm-btn confirm" title="保存" onclick="saveCatEdit(${i})" style="display:none">✓</button>
+          <button class="icon-btn cancel-btn"  title="キャンセル" onclick="cancelCatEdit(${i})" style="display:none">✕</button>
+          <button class="icon-btn danger"      title="削除" onclick="deleteCat(${i})">🗑</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function startCatEdit(i) {
+    const row = document.getElementById(`catrow-${i}`);
+    row.classList.add('editing');
+    row.querySelector('input').focus();
+    row.querySelector('.edit-btn').style.display   = 'none';
+    row.querySelector('.confirm-btn').style.display = '';
+    row.querySelector('.cancel-btn').style.display  = '';
+  }
+
+  function cancelCatEdit(i) {
+    const row = document.getElementById(`catrow-${i}`);
+    row.classList.remove('editing');
+    row.querySelector('input').value = cats[i];
+    row.querySelector('.edit-btn').style.display    = '';
+    row.querySelector('.confirm-btn').style.display = 'none';
+    row.querySelector('.cancel-btn').style.display  = 'none';
+  }
+
+  function saveCatEdit(i) {
+    const row = document.getElementById(`catrow-${i}`);
+    const newName = row.querySelector('input').value.trim();
+    if (!newName) { alert('カテゴリ名を入力してください'); return; }
+    if (cats.includes(newName) && newName !== cats[i]) { alert('同じ名前のカテゴリが既にあります'); return; }
+    const oldName = cats[i];
+    cats[i] = newName;
+    // update items using old name
+    items.forEach(item => { if (item.cat === oldName) item.cat = newName; });
+    saveCats(); saveItems();
+    renderCatList();
+    populateCatSelects();
+    renderList();
+  }
+
+  function deleteCat(i) {
+    const inUse = items.some(item => item.cat === cats[i]);
+    const msg = inUse
+      ? `「${cats[i]}」を削除します。\nこのカテゴリを使用中の品物は残ります。よろしいですか？`
+      : `「${cats[i]}」を削除しますか？`;
+    if (!confirm(msg)) return;
+    cats.splice(i, 1);
+    saveCats();
+    renderCatList();
+    populateCatSelects();
+    renderList();
+  }
+
+  function addCat() {
+    const input = document.getElementById('newCatInput');
+    const name  = input.value.trim();
+    if (!name) { alert('カテゴリ名を入力してください'); return; }
+    if (cats.includes(name)) { alert('同じ名前のカテゴリが既にあります'); return; }
+    cats.push(name);
+    saveCats();
+    input.value = '';
+    renderCatList();
+    populateCatSelects();
+  }
+
+  // ---------- items ----------
+
+  function addItem() {
+    const name = document.getElementById('inName').value.trim();
+    const cat  = document.getElementById('inCat').value;
+    const qty  = parseInt(document.getElementById('inQty').value, 10);
+    const min  = parseInt(document.getElementById('inMin').value, 10);
+
+    if (!name)              { alert('品名を入力してください'); return; }
+    if (!cat)               { alert('カテゴリを選択してください'); return; }
+    if (isNaN(qty)||qty < 0){ alert('数量を正しく入力してください'); return; }
+    if (isNaN(min)||min < 0){ alert('最小在庫数を正しく入力してください'); return; }
+
+    items.push({ id: genId(), name, cat, qty, min });
+    saveItems(); renderList();
+    document.getElementById('inName').value = '';
+    document.getElementById('inQty').value  = '';
+    document.getElementById('inMin').value  = '';
+    document.getElementById('inCat').value  = '';
+  }
+
+  function changeQty(id, delta) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    item.qty = Math.max(0, item.qty + delta);
+    saveItems(); renderList();
+  }
+
+  function deleteItem(id) {
+    if (!confirm('削除しますか？')) return;
+    items = items.filter(i => i.id !== id);
+    saveItems(); renderList();
+  }
+
+  function openEdit(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    editingId = id;
+
+    // ensure the item's current cat appears even if orphaned
+    const editCat = document.getElementById('editCat');
+    populateCatSelects(item.cat);
+    // add orphaned cat option if not present
+    if (![...editCat.options].some(o => o.value === item.cat)) {
+      const opt = document.createElement('option');
+      opt.value = opt.textContent = item.cat;
+      editCat.appendChild(opt);
+    }
+
+    document.getElementById('editName').value = item.name;
+    editCat.value = item.cat;
+    document.getElementById('editMin').value  = item.min;
+    document.getElementById('editModal').classList.add('open');
+  }
+
+  function saveEdit() {
+    const item = items.find(i => i.id === editingId);
+    if (!item) return;
+    const name = document.getElementById('editName').value.trim();
+    const cat  = document.getElementById('editCat').value;
+    const min  = parseInt(document.getElementById('editMin').value, 10);
+    if (!name)              { alert('品名を入力してください'); return; }
+    if (isNaN(min)||min < 0){ alert('最小在庫数を正しく入力してください'); return; }
+    item.name = name; item.cat = cat; item.min = min;
+    saveItems(); closeModal(); renderList();
+  }
+
+  function closeModal() {
+    document.getElementById('editModal').classList.remove('open');
+    editingId = null;
+  }
+
+  // ---------- filter & render ----------
+
+  function setFilter(mode, btn) {
+    filterMode = mode;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderList();
+  }
+
+  function renderList() {
+    const catFilter = document.getElementById('catFilter').value;
+    const knownCats = new Set(cats);
+
+    const visible = items.filter(item => {
+      if (catFilter && item.cat !== catFilter) return false;
+      if (filterMode === 'low' && item.qty >= item.min) return false;
+      return true;
+    });
+
+    const list     = document.getElementById('itemList');
+    const emptyMsg = document.getElementById('emptyMsg');
+
+    const lowCount = items.filter(i => i.qty < i.min).length;
+    const badge = document.getElementById('alertBadge');
+    badge.textContent = `在庫不足 ${lowCount}件`;
+    badge.classList.toggle('visible', lowCount > 0);
+
+    if (visible.length === 0) {
+      list.innerHTML = '';
+      emptyMsg.style.display = 'block';
+      return;
+    }
+    emptyMsg.style.display = 'none';
+
+    list.innerHTML = visible.map(item => {
+      const isLow     = item.qty < item.min;
+      const isOrphan  = !knownCats.has(item.cat);
+      return `
+        <div class="item-card ${isLow ? 'low-stock' : ''}">
+          <div class="item-name">
+            ${esc(item.name)}
+            ${isLow ? '<span class="low-badge">不足</span>' : ''}
+          </div>
+          <div class="item-cat">
+            <span class="cat-tag ${isOrphan ? 'orphan' : ''}">${esc(item.cat)}</span>
+          </div>
+          <div class="min-val">最小：${item.min}</div>
+          <div class="item-qty">
+            <div class="qty-control">
+              <button class="qty-btn" onclick="changeQty('${item.id}', -1)">－</button>
+              <span class="qty-val">${item.qty}</span>
+              <button class="qty-btn" onclick="changeQty('${item.id}', 1)">＋</button>
+            </div>
+          </div>
+          <div class="item-actions" style="display:flex;gap:6px">
+            <button class="btn btn-secondary" style="padding:6px 10px;font-size:0.8rem" onclick="openEdit('${item.id}')">編集</button>
+            <button class="btn btn-danger" onclick="deleteItem('${item.id}')">削除</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ---------- init ----------
+
+  document.getElementById('editModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  document.getElementById('newCatInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addCat();
+  });
+
+  document.querySelectorAll('#inName, #inQty, #inMin').forEach(el => {
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+  });
+
+  load();
+  populateCatSelects();
+  renderCatList();
+  renderList();
+
+  // Service Worker 登録
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
